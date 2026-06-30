@@ -1,11 +1,13 @@
 import asyncio
 import json
+import os
 import queue
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+import jwt
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,6 +38,32 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# ── Auth (JWT partagé avec site-ateris, cf [[project_oracle_and_monitoring]]) ──
+JWT_SECRET = os.environ.get("JWT_SECRET", "change-me-in-prod")
+PUBLIC_PATHS = {"/", "/favicon.ico"}
+
+
+def verify_token(token: Optional[str]) -> bool:
+    if not token:
+        return False
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        return payload.get("droit") == 1
+    except jwt.PyJWTError:
+        return False
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    path = request.url.path
+    if path in PUBLIC_PATHS or path.startswith("/static/"):
+        return await call_next(request)
+    header = request.headers.get("authorization", "")
+    token = header[7:] if header.startswith("Bearer ") else None
+    if not verify_token(token):
+        return JSONResponse(status_code=401, content={"message": "Non authentifié"})
+    return await call_next(request)
 
 # ── Log queue (threads → async event loop) ──────────────────────
 log_queue: queue.Queue = queue.Queue()
@@ -169,6 +197,10 @@ def _get_status() -> dict:
 # ── WebSocket endpoint ───────────────────────────────────────────
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
+    token = ws.query_params.get("token")
+    if not verify_token(token):
+        await ws.close(code=4401)
+        return
     await ws_manager.connect(ws)
     await ws.send_text(json.dumps({"type": "status", "data": _get_status()}))
     try:

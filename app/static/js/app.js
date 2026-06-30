@@ -5,10 +5,20 @@ let term = null;
 let fitAddon = null;
 let termInitialized = false;
 
+// ── Auth (token Bearer JWT, partagé avec site-ateris) ─────────────
+function getAuthToken() {
+  let t = localStorage.getItem('cc_jwt_token');
+  if (!t) {
+    t = prompt('Token d\'accès Claude Control Web :');
+    if (t) localStorage.setItem('cc_jwt_token', t.trim());
+  }
+  return t ? t.trim() : '';
+}
+
 // ── WebSocket ────────────────────────────────────────────────────
 function connectWs() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(getAuthToken())}`);
 
   ws.onopen = () => {
     document.getElementById('ws-status').className = 'w-2 h-2 rounded-full bg-green-500 inline-block';
@@ -50,9 +60,13 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 
 // ── API helper ───────────────────────────────────────────────────
 async function api(method, url, body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getAuthToken()}` },
+  };
   if (body) opts.body = JSON.stringify(body);
   const r = await fetch(url, opts);
+  if (r.status === 401) localStorage.removeItem('cc_jwt_token');
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
   return r.json();
 }
