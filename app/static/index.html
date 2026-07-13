@@ -26,6 +26,7 @@
         <span id="token-summary" class="text-xs truncate max-w-[88px] sm:max-w-none"></span>
         <span id="server-time" class="font-mono text-xs hidden xs:block sm:block"></span>
         <span id="ws-status" class="w-2 h-2 rounded-full bg-red-500 inline-block" title="WebSocket"></span>
+        <button onclick="logout()" class="text-xs text-gray-500 hover:text-gray-300" title="Déconnexion">⏻</button>
       </div>
     </div>
     <!-- Usage bar -->
@@ -663,6 +664,32 @@
       </div>
 
     </main>
+  </div>
+
+  <!-- Login modal — remplace l'ancien prompt() JS pour le token JWT -->
+  <div id="login-modal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 hidden">
+    <div class="bg-gray-900 border border-gray-800 rounded-lg shadow-xl w-full max-w-sm mx-4 p-6">
+      <h2 class="text-lg font-bold text-white mb-1">⚡ Claude Control</h2>
+      <p class="text-sm text-gray-400 mb-5">Connexion requise pour accéder à cette instance.</p>
+
+      <button onclick="ssoLogin()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-md py-2 text-sm transition-colors">
+        Se connecter via site-ateris →
+      </button>
+
+      <div class="flex items-center gap-2 my-4">
+        <div class="h-px bg-gray-800 flex-1"></div>
+        <span class="text-xs text-gray-600">ou</span>
+        <div class="h-px bg-gray-800 flex-1"></div>
+      </div>
+
+      <label class="block text-xs text-gray-500 mb-1">Coller un token manuellement</label>
+      <div class="flex gap-2">
+        <input id="login-manual-token" type="password" placeholder="Token JWT"
+               class="flex-1 bg-gray-800 border border-gray-700 rounded-md px-2 py-1.5 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-indigo-500"
+               onkeydown="if(event.key==='Enter') submitManualToken()">
+        <button onclick="submitManualToken()" class="bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-md px-3 py-1.5 text-sm">OK</button>
+      </div>
+    </div>
   </div>
 
   <script src="/static/js/app.js"></script>

@@ -6,13 +6,51 @@ let fitAddon = null;
 let termInitialized = false;
 
 // ── Auth (token Bearer JWT, partagé avec site-ateris) ─────────────
+const SSO_LOGIN_URL = 'https://frederic.suretat.com/admin/mobile-token';
+
+// Récupère un token livré via #cc_jwt_token=... (retour SSO depuis site-ateris)
+// et nettoie l'URL pour ne pas laisser le token trainer dans l'historique.
+function captureTokenFromHash() {
+  const m = location.hash.match(/cc_jwt_token=([^&]+)/);
+  if (!m) return false;
+  localStorage.setItem('cc_jwt_token', decodeURIComponent(m[1]));
+  history.replaceState(null, '', location.pathname + location.search);
+  return true;
+}
+
 function getAuthToken() {
-  let t = localStorage.getItem('cc_jwt_token');
-  if (!t) {
-    t = prompt('Token d\'accès Claude Control Web :');
-    if (t) localStorage.setItem('cc_jwt_token', t.trim());
-  }
+  const t = localStorage.getItem('cc_jwt_token');
   return t ? t.trim() : '';
+}
+
+function showLoginModal() {
+  const modal = document.getElementById('login-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function hideLoginModal() {
+  const modal = document.getElementById('login-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function ssoLogin() {
+  const returnUrl = location.origin + location.pathname;
+  window.location.href = `${SSO_LOGIN_URL}?return=${encodeURIComponent(returnUrl)}`;
+}
+
+function submitManualToken() {
+  const input = document.getElementById('login-manual-token');
+  const token = (input?.value || '').trim();
+  if (!token) return;
+  localStorage.setItem('cc_jwt_token', token);
+  input.value = '';
+  hideLoginModal();
+  startApp();
+}
+
+function logout() {
+  localStorage.removeItem('cc_jwt_token');
+  location.reload();
 }
 
 // ── WebSocket ────────────────────────────────────────────────────
@@ -66,7 +104,10 @@ async function api(method, url, body = null) {
   };
   if (body) opts.body = JSON.stringify(body);
   const r = await fetch(url, opts);
-  if (r.status === 401) localStorage.removeItem('cc_jwt_token');
+  if (r.status === 401) {
+    localStorage.removeItem('cc_jwt_token');
+    showLoginModal();
+  }
   if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
   return r.json();
 }
@@ -1613,22 +1654,31 @@ function switchTab(name) {
 }
 
 // ── Init ──────────────────────────────────────────────────────────
-connectWs();
+function startApp() {
+  connectWs();
 
-// Auto-refresh tokens every 30s
-setInterval(refreshTokens, 30000);
-// Auto-refresh usage every 60s
-setInterval(() => {
-  if (!document.getElementById('tab-usage').classList.contains('hidden')) {
-    refreshUsage();
-  }
-}, 60000);
-// Auto-refresh commands every 10s when on mobile tab
-setInterval(() => {
-  if (!document.getElementById('tab-mobile').classList.contains('hidden')) {
-    refreshCommands();
-  }
-}, 10000);
+  // Auto-refresh tokens every 30s
+  setInterval(refreshTokens, 30000);
+  // Auto-refresh usage every 60s
+  setInterval(() => {
+    if (!document.getElementById('tab-usage').classList.contains('hidden')) {
+      refreshUsage();
+    }
+  }, 60000);
+  // Auto-refresh commands every 10s when on mobile tab
+  setInterval(() => {
+    if (!document.getElementById('tab-mobile').classList.contains('hidden')) {
+      refreshCommands();
+    }
+  }, 10000);
 
-// Initial loads
-refreshTokens();
+  // Initial loads
+  refreshTokens();
+}
+
+captureTokenFromHash();
+if (getAuthToken()) {
+  startApp();
+} else {
+  showLoginModal();
+}
