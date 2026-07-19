@@ -32,13 +32,6 @@ ensure_dirs()
 
 app = FastAPI(title="Claude Control Web", version="1.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["https://cc.suretat.com"],
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
-)
-
 # ── Auth (JWT partagé avec site-ateris, cf [[project_oracle_and_monitoring]]) ──
 JWT_SECRET = os.environ.get("JWT_SECRET", "change-me-in-prod")
 PUBLIC_PATHS = {"/", "/favicon.ico"}
@@ -64,6 +57,19 @@ async def auth_middleware(request: Request, call_next):
     if not verify_token(token):
         return JSONResponse(status_code=401, content={"message": "Non authentifié"})
     return await call_next(request)
+
+# CORSMiddleware doit être enregistré APRES auth_middleware : Starlette empile
+# les middlewares dans l'ordre inverse d'enregistrement (le dernier ajouté
+# devient le plus externe). Sinon les réponses 401 renvoyées directement par
+# auth_middleware court-circuitent CORSMiddleware et n'ont jamais l'en-tête
+# Access-Control-Allow-Origin, ce qui casse les appels cross-origin légitimes
+# (ex. probeMemex() de Control Center) même quand l'origine est autorisée.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^https://cc[a-z0-9.-]*\.suretat\.com$|^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)(:\d+)?$",
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 # ── Log queue (threads → async event loop) ──────────────────────
 log_queue: queue.Queue = queue.Queue()
@@ -199,6 +205,7 @@ def _get_status() -> dict:
 async def ws_endpoint(ws: WebSocket):
     token = ws.query_params.get("token")
     if not verify_token(token):
+        await ws.accept()
         await ws.close(code=4401)
         return
     await ws_manager.connect(ws)

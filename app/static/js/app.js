@@ -62,8 +62,15 @@ function connectWs() {
     document.getElementById('ws-status').className = 'w-2 h-2 rounded-full bg-green-500 inline-block';
   };
 
-  ws.onclose = () => {
+  ws.onclose = (e) => {
     document.getElementById('ws-status').className = 'w-2 h-2 rounded-full bg-red-500 inline-block';
+    if (e.code === 4401) {
+      // Token invalide/corrompu (rejeté par le backend) : on nettoie et on
+      // redemande une connexion au lieu de boucler indéfiniment en silence.
+      localStorage.removeItem('cc_jwt_token');
+      showLoginModal();
+      return;
+    }
     setTimeout(connectWs, 3000);
   };
 
