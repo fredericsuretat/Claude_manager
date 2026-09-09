@@ -1227,8 +1227,21 @@ async function runOptimizer() {
 
 function renderOptimization(data) {
   const el = document.getElementById('optimize-output');
+  const score = data.optimization_score || 0;
+  const scoreColor = score >= 75 ? 'bg-green-500' : score >= 50 ? 'bg-amber-500' : 'bg-red-500';
+  const confColors = { low: 'text-red-400', medium: 'text-amber-400', high: 'text-green-400' };
+  const scoreCard = `
+    <div class="card lg:col-span-2">
+      <div class="card-title mb-2">📊 Score d'optimisation</div>
+      <div class="flex items-center gap-3">
+        <div class="flex-1 h-2.5 bg-gray-800 rounded-full overflow-hidden">
+          <div class="h-full rounded-full ${scoreColor} transition-all duration-500" style="width:${score}%"></div>
+        </div>
+        <span class="text-lg font-bold shrink-0">${score}/100</span>
+      </div>
+      <div class="text-xs text-gray-400 mt-2">Confiance : <span class="font-semibold ${confColors[data.history_confidence] || ''}">${data.history_confidence}</span></div>
+    </div>`;
   const sections = [
-    { title: '📊 Score', items: [`Score : ${data.optimization_score}/100`, `Confiance : ${data.history_confidence}`] },
     { title: '⚠️ Avertissements', items: data.warnings },
     { title: '✅ Recommandations', items: data.recommendations },
     { title: '🧠 Modèle', items: data.model_advice },
@@ -1237,7 +1250,7 @@ function renderOptimization(data) {
     { title: '🏷️ Technologies', items: data.detected_technologies },
     { title: '🎯 Intents', items: data.detected_intents },
   ];
-  el.innerHTML = sections.filter(s => s.items && s.items.length).map(s => `
+  el.innerHTML = scoreCard + sections.filter(s => s.items && s.items.length).map(s => `
     <div class="card">
       <div class="card-title mb-2">${s.title}</div>
       <ul class="space-y-1 text-sm text-gray-300">
